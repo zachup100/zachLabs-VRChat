@@ -368,7 +368,7 @@ MonoBehaviour:
       Data: 18|System.RuntimeType, mscorlib
     - Name: 
       Entry: 1
-      Data: MB_PCKeyCode, Assembly-CSharp
+      Data: MB_PCKeyCode, net.zachlabs.menuboard
     - Name: 
       Entry: 8
       Data: 
@@ -476,7 +476,7 @@ MonoBehaviour:
       Data: 24|System.RuntimeType, mscorlib
     - Name: 
       Entry: 1
-      Data: MB_VRKeyCode, Assembly-CSharp
+      Data: MB_VRKeyCode, net.zachlabs.menuboard
     - Name: 
       Entry: 8
       Data: 
@@ -596,7 +596,7 @@ MonoBehaviour:
       Data: 31|System.RuntimeType, mscorlib
     - Name: 
       Entry: 1
-      Data: MB_Horizontal, Assembly-CSharp
+      Data: MB_Horizontal, net.zachlabs.menuboard
     - Name: 
       Entry: 8
       Data: 
@@ -650,7 +650,7 @@ MonoBehaviour:
       Data: 34|System.RuntimeType, mscorlib
     - Name: 
       Entry: 1
-      Data: MB_Vertical, Assembly-CSharp
+      Data: MB_Vertical, net.zachlabs.menuboard
     - Name: 
       Entry: 8
       Data: 
@@ -2636,7 +2636,7 @@ MonoBehaviour:
       Data: 127|System.RuntimeType, mscorlib
     - Name: 
       Entry: 1
-      Data: MenuBoard, Assembly-CSharp
+      Data: MenuBoard, net.zachlabs.menuboard
     - Name: 
       Entry: 8
       Data: 
@@ -2746,7 +2746,7 @@ MonoBehaviour:
       Data: 133|System.RuntimeType, mscorlib
     - Name: 
       Entry: 1
-      Data: MenuBoardDebugger, Assembly-CSharp
+      Data: MenuBoardDebugger, net.zachlabs.menuboard
     - Name: 
       Entry: 8
       Data: 

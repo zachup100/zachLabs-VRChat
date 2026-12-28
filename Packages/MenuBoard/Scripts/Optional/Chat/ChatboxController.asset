@@ -62,7 +62,7 @@ MonoBehaviour:
       Data: 3|System.RuntimeType, mscorlib
     - Name: 
       Entry: 1
-      Data: MenuBoard, Assembly-CSharp
+      Data: MenuBoard, net.zachlabs.menuboard
     - Name: 
       Entry: 8
       Data: 
@@ -326,7 +326,7 @@ MonoBehaviour:
       Data: 17|System.RuntimeType, mscorlib
     - Name: 
       Entry: 1
-      Data: MenuBoardSettings, Assembly-CSharp
+      Data: MenuBoardSettings, net.zachlabs.menuboard
     - Name: 
       Entry: 8
       Data: 
@@ -380,7 +380,7 @@ MonoBehaviour:
       Data: 20|System.RuntimeType, mscorlib
     - Name: 
       Entry: 1
-      Data: MenuBoardDebugger, Assembly-CSharp
+      Data: MenuBoardDebugger, net.zachlabs.menuboard
     - Name: 
       Entry: 8
       Data: 
@@ -434,7 +434,7 @@ MonoBehaviour:
       Data: 23|System.RuntimeType, mscorlib
     - Name: 
       Entry: 1
-      Data: MenuBoardUtilities, Assembly-CSharp
+      Data: MenuBoardUtilities, net.zachlabs.menuboard
     - Name: 
       Entry: 8
       Data: 
