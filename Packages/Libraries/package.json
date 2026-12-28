@@ -1,0 +1,7 @@
+{
+  "name": "net.zachlabs.libraries",
+  "displayName": "zachLabs Libraries",
+  "version": "1.0.0",
+  "description": "Shared libraries and utilities for zachLabs packages.",
+  "unity": "2022.3"
+}
