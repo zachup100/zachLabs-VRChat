@@ -1,0 +1,7 @@
+{
+  "name": "net.zachlabs.core",
+  "displayName": "zachLabs Core",
+  "version": "1.0.0",
+  "description": "Essential for zachLabs based packages",
+  "unity": "2022.3"
+}
