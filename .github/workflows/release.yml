@@ -1,0 +1,40 @@
+name: Build Release
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'Packages/Libraries/**'
+      - '.github/workflows/release.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    name: Build Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Get package information
+        id: package
+        run: |
+          echo "version=$(jq -r '.version' Packages/Libraries/package.json)" >> "$GITHUB_OUTPUT"
+          echo "id=$(jq -r '.name' Packages/Libraries/package.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Create package ZIP
+        run: |
+          cd Packages/Libraries
+          zip -r "../../${{ steps.package.outputs.id }}-${{ steps.package.outputs.version }}.zip" .
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "libraries-v${{ steps.package.outputs.version }}" \
+            "${{ steps.package.outputs.id }}-${{ steps.package.outputs.version }}.zip" \
+            --title "Libraries v${{ steps.package.outputs.version }}" \
+            --notes "Automated VPM package release."
