@@ -1,0 +1,16 @@
+{
+  "name": "zachLabs",
+  "id": "net.zachlabs",
+  "url": "https://zachup100.github.io/zachLabs-VRChat/index.json",
+  "author": {
+    "name": "zachLabs",
+    "url": "https://github.com/zachup100"
+  },
+  "description": "Unity tools and packages developed by zachLabs.",
+  "infoLink": {
+    "url": "https://github.com/zachup100/zachLabs-VRChat",
+    "text": "GitHub Repository"
+  },
+  "bannerUrl": "",
+  "githubRepos": []
+}
