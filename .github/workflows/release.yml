@@ -1,40 +1,185 @@
-name: Build Release
+
+name: Publish VPM Packages
 
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
     paths:
-      - 'Packages/Libraries/**'
-      - '.github/workflows/release.yml'
+      - 'Packages/**'
 
 permissions:
   contents: write
 
+concurrency:
+  group: package-releases
+  cancel-in-progress: false
+
 jobs:
-  build-release:
-    name: Build Release
+  release:
+    name: Discover and Publish Packages
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Get package information
-        id: package
-        run: |
-          echo "version=$(jq -r '.version' Packages/Libraries/package.json)" >> "$GITHUB_OUTPUT"
-          echo "id=$(jq -r '.name' Packages/Libraries/package.json)" >> "$GITHUB_OUTPUT"
-
-      - name: Create package ZIP
-        run: |
-          cd Packages/Libraries
-          zip -r "../../${{ steps.package.outputs.id }}-${{ steps.package.outputs.version }}.zip" .
-
-      - name: Publish GitHub Release
+      - name: Discover and publish changed packages
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
         run: |
-          gh release create "libraries-v${{ steps.package.outputs.version }}" \
-            "${{ steps.package.outputs.id }}-${{ steps.package.outputs.version }}.zip" \
-            --title "Libraries v${{ steps.package.outputs.version }}" \
-            --notes "Automated VPM package release."
+          set -euo pipefail
+
+          # Manual runs check every package.
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            mapfile -t PACKAGE_DIRS < <(
+              find Packages -mindepth 2 -maxdepth 2 \
+                -type f -name package.json -printf '%h\n' | sort
+            )
+          else
+            # Push runs only check packages changed in that push.
+            if [[ -z "$BEFORE_SHA" || "$BEFORE_SHA" =~ ^0+$ ]]; then
+              CHANGED_FILES=$(git diff-tree --no-commit-id \
+                --name-only -r "$GITHUB_SHA")
+            else
+              CHANGED_FILES=$(git diff --name-only \
+                "$BEFORE_SHA" "$GITHUB_SHA")
+            fi
+
+            mapfile -t PACKAGE_NAMES < <(
+              printf '%s\n' "$CHANGED_FILES" |
+                awk -F/ '$1 == "Packages" && NF >= 3 {print $2}' |
+                sort -u
+            )
+
+            PACKAGE_DIRS=()
+
+            for name in "${PACKAGE_NAMES[@]}"; do
+              if [[ -f "Packages/$name/package.json" ]]; then
+                PACKAGE_DIRS+=("Packages/$name")
+              fi
+            done
+          fi
+
+          if [[ ${#PACKAGE_DIRS[@]} -eq 0 ]]; then
+            echo "No packages need checking."
+            exit 0
+          fi
+
+          RELEASES_JSON=$(gh release list \
+            --exclude-drafts \
+            --exclude-pre-releases \
+            --json tagName \
+            --limit 1000)
+
+          PUBLISHED_ANY=false
+
+          for DIR in "${PACKAGE_DIRS[@]}"; do
+            echo "================================"
+            echo "Checking $DIR"
+
+            MANIFEST="$DIR/package.json"
+
+            PACKAGE_ID=$(jq -er '.name | strings | select(length > 0)' "$MANIFEST")
+            VERSION=$(jq -er '.version | strings | select(length > 0)' "$MANIFEST")
+
+            # Validate three-part numeric versions.
+            if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+              echo "::error::Invalid version '$VERSION' in $MANIFEST. Expected X.Y.Z."
+              exit 1
+            fi
+
+            # Use the folder name for release tags.
+            SLUG=$(basename "$DIR" | tr '[:upper:]' '[:lower:]')
+            TAG="${SLUG}-v${VERSION}"
+
+            # Find the latest published version for this package.
+            LATEST_VERSION=$(echo "$RELEASES_JSON" | jq -r \
+              --arg prefix "${SLUG}-v" \
+              '[.[] | .tagName |
+                select(startswith($prefix)) |
+                ltrimstr($prefix)] |
+                sort_by(split(".") | map(tonumber)) |
+                last // empty')
+
+            if [[ -n "$LATEST_VERSION" ]]; then
+              STATUS=$(python3 - "$VERSION" "$LATEST_VERSION" <<'PY'
+          import sys
+
+          current = tuple(map(int, sys.argv[1].split(".")))
+          latest = tuple(map(int, sys.argv[2].split(".")))
+
+          if current == latest:
+              print("equal")
+          elif current > latest:
+              print("newer")
+          else:
+              print("older")
+          PY
+              )
+
+              if [[ "$STATUS" == "equal" ]]; then
+                echo "::notice::${PACKAGE_ID} ${VERSION} is already released. Skipping."
+                continue
+              fi
+
+              if [[ "$STATUS" == "older" ]]; then
+                if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+                  echo "::warning::${PACKAGE_ID} ${VERSION} is older than published version ${LATEST_VERSION}. Skipping."
+                  continue
+                else
+                  echo "::error::${PACKAGE_ID} version ${VERSION} is older than ${LATEST_VERSION}."
+                  exit 1
+                fi
+              fi
+            fi
+
+            # Prevent reuse of an existing Git tag.
+            if git ls-remote --exit-code --tags origin \
+              "refs/tags/$TAG" >/dev/null 2>&1; then
+              echo "::error::Tag $TAG already exists. Check the existing release."
+              exit 1
+            fi
+
+            ZIP_NAME="${PACKAGE_ID}-${VERSION}.zip"
+
+            echo "Building ${ZIP_NAME}"
+
+            # Package contents go directly into the ZIP root.
+            (
+              cd "$DIR"
+              zip -qr "$GITHUB_WORKSPACE/$ZIP_NAME" .
+            )
+
+            # Publish the package release.
+            gh release create "$TAG" "$ZIP_NAME" \
+              --title "${PACKAGE_ID} v${VERSION}" \
+              --notes "Automated VPM package release." \
+              --target "$GITHUB_SHA"
+
+            rm -f "$ZIP_NAME"
+
+            echo "Published ${PACKAGE_ID} v${VERSION}"
+
+            PUBLISHED_ANY=true
+
+            # Refresh release history for subsequent packages.
+            RELEASES_JSON=$(gh release list \
+              --exclude-drafts \
+              --exclude-pre-releases \
+              --json tagName \
+              --limit 1000)
+          done
+
+          # Automatically rebuild the VPM repository listing.
+          if [[ "$PUBLISHED_ANY" == "true" ]]; then
+            echo "Requesting VPM listing rebuild..."
+
+            gh api "repos/${GITHUB_REPOSITORY}/dispatches" \
+              -f event_type=rebuild-listing
+          fi
